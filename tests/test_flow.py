@@ -1,0 +1,21 @@
+import sys,tempfile,io
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import engine
+from openpyxl import Workbook
+
+def test_history():
+ with tempfile.TemporaryDirectory() as tmp:
+  engine.DATA=Path(tmp);engine.init();p=engine.current();r=p.iloc[0]
+  def make(price):
+   w=Workbook();s=w.active;s.title='CBD_OFFERS';s.append(engine.FIELDS)
+   s.append([r['Supplier Code'],r['Material Code'],price,int(r['2026 Annual Volume']),None])
+   b=io.BytesIO();w.save(b);return b.getvalue()
+  d=make(max(1,float(r['Current Unit Price'])-.25));num,created=engine.upload(d,'one.xlsx');assert created
+  assert engine.upload(d,'one.xlsx')==(num,False)
+  d2=make(max(1,float(r['Current Unit Price'])-.35));num2,created=engine.upload(d2,'two.xlsx');assert created and num2!=num
+  sample=engine.sheets()['numune_2026.xlsx'];assert len(sample)==len(p)+2
+  assert list(sample.tail(2)['Offer Record No'])==[num,num2]
+  assert engine.current().iloc[0]['Current Unit Price']==r['Current Unit Price']
+  assert len(engine.offers())==2
+  assert (engine.DATA/'cbd_archive'/r['Supplier Code']/(num+'.xlsx')).exists()
