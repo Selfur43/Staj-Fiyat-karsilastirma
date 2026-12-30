@@ -15,3 +15,11 @@ V4 volume rule: CBD annual volume is displayed for discrepancy information only.
 
 ## V5 CBD sheet autodetection
 The application selects the worksheet containing exactly the five required CBD headers, regardless of worksheet name. If multiple sheets match, CBD_OFFERS is preferred; otherwise ambiguous workbooks are rejected. The archive viewer uses the same parser.
+
+## V6 Interactive dashboard
+- Management dashboard with supplier/material filters, spend KPIs, monthly trends, category donut, supplier bar and detailed source price matrix.
+- Price comparison dashboard with supplier/material/status/impact filters, net savings chart, current-vs-offer scatter, sortable grid and CSV exports.
+- CBD preview with side-by-side prices and explicit save button (avoids automatic writes on Streamlit reruns).
+- Numune offer history, original source Excel downloads, supplier CBD archive, price approval retained.
+- Data stays in `PURCHASING_DATA_DIR` if configured; for upgrades, retain the existing persistent data directory rather than replacing it with the ZIP's demonstration data.
+- Pending savings across alternative quotes are scenario totals, not realizable aggregated savings.
