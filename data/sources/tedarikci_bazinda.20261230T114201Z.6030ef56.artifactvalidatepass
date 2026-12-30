@@ -1,0 +1,24 @@
+{
+  "tool": "artifact-validator",
+  "schemaVersion": "2.0",
+  "validatorVersion": "3.3.0",
+  "result": "valid",
+  "exitCode": 0,
+  "input": {
+    "path": "/mnt/data/Purchasing_CBD_V3/data/sources/tedarikci_bazinda.xlsx",
+    "sha256": "db0042fbad10eaf6e9b843d7fc600d0a1542db8564902638c47a1635be9ea4cd",
+    "sizeBytes": 46720,
+    "kind": "xlsx"
+  },
+  "output": null,
+  "backup": null,
+  "repair": null,
+  "packageError": null,
+  "summary": {
+    "errorCount": 0,
+    "warningCount": 0,
+    "repairableCount": 0,
+    "issueCount": 0
+  },
+  "issues": []
+}
