@@ -19,3 +19,14 @@ def test_history():
   assert engine.current().iloc[0]['Current Unit Price']==r['Current Unit Price']
   assert len(engine.offers())==2
   assert (engine.DATA/'cbd_archive'/r['Supplier Code']/(num+'.xlsx')).exists()
+
+def test_cbd_volume_mismatch_uses_monthly_source():
+ with tempfile.TemporaryDirectory() as tmp:
+  engine.DATA=Path(tmp);engine.init();r=engine.current().iloc[0]
+  w=Workbook();s=w.active;s.title='CBD_OFFERS';s.append(engine.FIELDS)
+  s.append([r['Supplier Code'],r['Material Code'],max(1,float(r['Current Unit Price'])-.2),1,None])
+  b=io.BytesIO();w.save(b)
+  z=engine.compare(b.getvalue()).iloc[0]
+  assert z['Auto Annual Volume']==r['2026 Annual Volume']
+  assert z['CBD Volume Diff']==1-r['2026 Annual Volume']
+  assert abs(z['Gross Saving']-(r['Current Unit Price']-z['Offered Unit Price'])*r['2026 Annual Volume'])<.01
