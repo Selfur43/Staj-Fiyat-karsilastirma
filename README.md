@@ -23,3 +23,6 @@ The application selects the worksheet containing exactly the five required CBD h
 - Numune offer history, original source Excel downloads, supplier CBD archive, price approval retained.
 - Data stays in `PURCHASING_DATA_DIR` if configured; for upgrades, retain the existing persistent data directory rather than replacing it with the ZIP's demonstration data.
 - Pending savings across alternative quotes are scenario totals, not realizable aggregated savings.
+
+## V7 Unified dashboard and persistent offer chart selection
+Dashboard contains management KPI, supplier/category/monthly charts, plus all archived CBD price comparison, savings/loss, gross/net and scatter plots. Select one or more archived CBD record numbers; source is SQLite rather than the last uploaded file. Negative net outcomes use categorical red instead of a misleading continuous gradient. Monthly chart displays source values without invented variation. Refresh does not delete offers, but UI selection defaults to newest offer in a new browser session.

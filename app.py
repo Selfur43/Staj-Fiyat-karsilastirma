@@ -67,34 +67,86 @@ st.caption('Power BI tarzı etkileşimli satın alma analitiği • USD • Sent
 if page.startswith('📊'):
  view=filters(master,'dash')
  spend=view['Current Spend'].sum();qty=view['Auto Annual Volume'].sum()
- relevant=history[history['Supplier Code'].isin(view['Supplier Code']) & history['Material Code'].isin(view['Material Code'])] if not history.empty else pd.DataFrame()
- pending=relevant[relevant.status=='PENDING'] if not relevant.empty else pd.DataFrame()
- # Offer values are scenario values: summing overlapping offers is not a realizable saving.
+ relevant=history[history['Supplier Code'].isin(view['Supplier Code']) & history['Material Code'].isin(view['Material Code'])].copy() if not history.empty else pd.DataFrame()
+ st.markdown('### 📌 Yönetim özeti')
  k=st.columns(5)
- for slot,label,value in zip(k,['Mevcut yıllık harcama','2026 satın alma adedi','Malzeme','Tedarikçi','Bekleyen teklif satırı'],[f'${spend:,.0f}',f'{qty:,.0f}',view['Material Code'].nunique(),view['Supplier Code'].nunique(),len(pending)]):slot.metric(label,value)
- left,right=st.columns([1.25,1])
+ for slot,label,value in zip(k,['Mevcut yıllık harcama','2026 alım adedi','Malzeme','Tedarikçi','Kayıtlı CBD satırı'],[f'${spend:,.0f}',f'{qty:,.0f}',view['Material Code'].nunique(),view['Supplier Code'].nunique(),len(relevant)]):slot.metric(label,value)
+ left,right=st.columns([1.2,1])
  with left:
-  s=view.groupby('Supplier Code',as_index=False)['Current Spend'].sum()
-  if not s.empty:chart(px.bar(s,x='Supplier Code',y='Current Spend',color='Supplier Code',color_discrete_sequence=COLORS,title='Tedarikçi bazında yıllık harcama',text_auto='.2s'),'spend_sup')
+  sp=view.groupby('Supplier Code',as_index=False)['Current Spend'].sum()
+  if not sp.empty:chart(px.bar(sp,x='Supplier Code',y='Current Spend',color='Supplier Code',color_discrete_sequence=COLORS,title='Tedarikçi bazında yıllık harcama',text_auto='.2s'),'spend_sup')
  with right:
-  t=view.groupby('Material Type',as_index=False)['Current Spend'].sum()
-  if not t.empty:chart(px.pie(t,names='Material Type',values='Current Spend',hole=.65,color_discrete_sequence=COLORS,title='Malzeme türüne göre harcama payı'),'spend_type')
+  ty=view.groupby('Material Type',as_index=False)['Current Spend'].sum()
+  if not ty.empty:chart(px.pie(ty,names='Material Type',values='Current Spend',hole=.65,color_discrete_sequence=COLORS,title='Malzeme türüne göre harcama payı'),'spend_type')
  left,right=st.columns(2)
  with left:
-  monthly=engine.sheets()['tedarikci_bazinda.xlsx'];monthly=monthly[(monthly.Year==2026)]
-  keys=view[['Supplier Code','Material Code']].drop_duplicates()
-  monthly=monthly.merge(keys,on=['Supplier Code','Material Code'])
-  monthly=monthly.groupby('Month',as_index=False)['Monthly Spend'].sum()
-  if not monthly.empty:chart(px.area(monthly,x='Month',y='Monthly Spend',markers=True,title='2026 aylık satın alma harcaması',color_discrete_sequence=COLORS),'monthly')
+  monthly=engine.sheets()['tedarikci_bazinda.xlsx']
+  monthly=monthly[monthly.Year==2026].merge(view[['Supplier Code','Material Code']].drop_duplicates(),on=['Supplier Code','Material Code'])
+  monthly=monthly.groupby('Month',as_index=False).agg({'Monthly Spend':'sum','Purchase Qty':'sum'}).sort_values('Month')
+  if not monthly.empty:
+   measure=st.radio('Aylık gösterge',['Harcama (USD)','Alım miktarı (adet)'],horizontal=True,key='monthly_measure')
+   field='Monthly Spend' if measure.startswith('Harcama') else 'Purchase Qty'
+   chart(px.bar(monthly,x='Month',y=field,title='2026 aylık satın alma • kaynak kayıtları',color_discrete_sequence=['#287db6'],text_auto='.3s'),'monthly')
+   if monthly[field].nunique()==1:st.caption('Aylık değerler kaynak sentetik Excel’de eşit tanımlandığı için grafik yatay seyrediyor. Gerçek dalgalanma üretilmedi.')
  with right:
-  if not pending.empty:
-   net=pending.groupby('supplier',as_index=False)['net'].sum()
-   chart(px.bar(net,x='supplier',y='net',color='net',color_continuous_scale=['#d85b68','#f1f5f9','#149a7d'],title='Bekleyen tekliflerin toplam net etkisi (senaryo)'), 'pending')
-  else:st.info('Henüz bekleyen CBD teklifi yok. Yeni CBD ekranından teklif yükleyebilirsin.')
+  if relevant.empty:st.info('Henüz kayıtlı CBD yok. Teklifleri Yeni CBD ekranından kaydedebilirsin.')
+  else:
+   pending=relevant[relevant.status=='PENDING'].copy()
+   if not pending.empty:
+    net=pending.groupby('supplier',as_index=False)['net'].sum()
+    net['Etki']=net.net.map(lambda v:'Tasarruf' if v>0 else 'Zarar' if v<0 else 'Nötr')
+    chart(px.bar(net,x='supplier',y='net',color='Etki',color_discrete_map={'Tasarruf':'#159a7b','Zarar':'#d45d69','Nötr':'#8c9cae'},title='Bekleyen CBD net etkisi (alternatif senaryolar)',text_auto='.2s'),'pending')
+   else:st.info('Bekleyen teklif bulunmuyor; onaylanmış teklifler aşağıdaki seçimde görüntülenebilir.')
+ st.divider()
+ st.markdown('### ⚖️ Tüm CBD teklifleri • seçilebilir karşılaştırma')
+ if relevant.empty:st.info('Arşivlenen CBD’ler burada seçilebilir grafiklerle gösterilecek.')
+ else:
+  # Selection is persisted in Streamlit session, underlying offer records persist in SQLite.
+  numbers=sorted(relevant.number.dropna().unique(),reverse=True)
+  selection=st.multiselect('Görüntülenecek CBD kayıt numaraları',numbers,default=numbers[:1],key='dash_offer_selector',help='Birden fazla CBD seçerek karşılaştırabilirsin. Seçimler mevcut kayıtları değiştirmez.')
+  a,b,c=st.columns(3)
+  selected=relevant[relevant.number.isin(selection)].copy()
+  stat=a.multiselect('Teklif durumu',sorted(selected.status.dropna().unique()),key='dash_offer_status')
+  if stat:selected=selected[selected.status.isin(stat)]
+  chosen_mat=b.multiselect('Teklifteki malzeme',sorted(selected.material.dropna().unique()),key='dash_offer_material')
+  if chosen_mat:selected=selected[selected.material.isin(chosen_mat)]
+  chosen_sup=c.multiselect('Teklifteki tedarikçi',sorted(selected.supplier.dropna().unique()),key='dash_offer_supplier')
+  if chosen_sup:selected=selected[selected.supplier.isin(chosen_sup)]
+  k=st.columns(4)
+  k[0].metric('Seçilen teklif',selected.number.nunique())
+  k[1].metric('Malzeme satırı',len(selected))
+  k[2].metric('Tasarruf / zarar satırı',f'{int((selected.net>0).sum())} / {int((selected.net<0).sum())}')
+  k[3].metric('Net etki (senaryo)',f'${selected.net.sum():,.2f}')
+  if not selected.empty:
+   first,second=st.columns(2)
+   with first:
+    price=selected.melt(id_vars=['number','supplier','material'],value_vars=['current','offered'],var_name='Fiyat türü',value_name='USD / adet')
+    price['Fiyat türü']=price['Fiyat türü'].replace({'current':'Mevcut fiyat','offered':'CBD teklif fiyatı'})
+    price['Etiket']=price['material']+' | '+price['number']
+    chart(px.bar(price,x='Etiket',y='USD / adet',color='Fiyat türü',barmode='group',color_discrete_map={'Mevcut fiyat':'#2d75b8','CBD teklif fiyatı':'#1b9e87'},title='Mevcut fiyat / yeni CBD fiyatı'),'dash_price_compare')
+   with second:
+    chart(px.bar(selected,x='material',y='Net Saving',color='Impact',facet_col='number' if selected.number.nunique()<=3 else None,color_discrete_map={'Tasarruf':'#159a7b','Zarar':'#d45d69','Nötr':'#8c9cae'},title='Malzeme bazında ilk yıl net saving / zarar',hover_data=['number','supplier','volume']),'dash_net')
+   first,second=st.columns(2)
+   with first:
+    scatter=px.scatter(selected,x='current',y='offered',size='volume',color='Impact',hover_data=['number','supplier','material'],color_discrete_map={'Tasarruf':'#159a7b','Zarar':'#d45d69','Nötr':'#8c9cae'},title='Mevcut fiyat / teklif fiyatı dağılımı')
+    mx=max(float(selected[['current','offered']].max().max()),1)*1.05
+    scatter.add_shape(type='line',x0=0,y0=0,x1=mx,y1=mx,line=dict(color='#8898aa',dash='dash'))
+    chart(scatter,'dash_scatter')
+   with second:
+    tool=selected.groupby('number',as_index=False).agg({'gross':'sum','net':'sum'})
+    tool=tool.melt(id_vars='number',value_vars=['gross','net'],var_name='Etki türü',value_name='USD')
+    tool['Etki türü']=tool['Etki türü'].replace({'gross':'Brüt yıllık','net':'Tool cost sonrası ilk yıl net'})
+    chart(px.bar(tool,x='number',y='USD',color='Etki türü',barmode='group',title='Brüt / net tasarruf karşılaştırması',color_discrete_sequence=['#287db6','#159a7b']),'dash_gross_net')
+   st.markdown('#### Seçilen CBD’lerin ayrıntılı karşılaştırma tablosu')
+   cols=['number','supplier','material','Material Type','current','offered','Unit Delta','volume','tool','Gross Saving','Net Saving','Net %','status','Impact']
+   table(selected.sort_values('Net Saving',ascending=False),'dash_cbd_matrix',cols)
+   csv_download(selected[cols],'Seçili CBD karşılaştırmasını indir','dashboard_cbd_selected')
+  else:st.info('Seçilen filtrelerde teklif satırı yok.')
+ st.caption('Aynı malzemenin alternatif CBD tekliflerini toplamak gerçekleşebilir tasarrufu göstermez. Net sonuçlar teklif bazlı senaryolardır.')
+ st.divider()
  st.subheader('Mevcut fiyat ve yıllık hacim matrisi')
  table(view.sort_values('Current Spend',ascending=False),'matrix',['Material Code','Material Type','Supplier Code','Current Unit Price','Auto Annual Volume','Current Spend','Tool Cost'])
- csv_download(view,'Filtrelenmiş tabloyu CSV indir','dashboard_export')
- st.caption('Not: Bekleyen tekliflerin toplam etkisi, aynı malzemeye ait birden fazla teklif varsa birbirini dışlayan senaryoları birlikte içerebilir; gerçekleşebilir tasarruf değildir.')
+ csv_download(view,'Filtrelenmiş mevcut fiyatları indir','dashboard_export')
 
 elif page.startswith('⚖️'):
  st.subheader('Teklif bazında karşılaştırma ve karar matrisi')
