@@ -30,3 +30,23 @@ def test_cbd_volume_mismatch_uses_monthly_source():
   assert z['Auto Annual Volume']==r['2026 Annual Volume']
   assert z['CBD Volume Diff']==1-r['2026 Annual Volume']
   assert abs(z['Gross Saving']-(r['Current Unit Price']-z['Offered Unit Price'])*r['2026 Annual Volume'])<.01
+
+
+def test_detect_cbd_sheet_by_columns():
+ from openpyxl import load_workbook
+ from pathlib import Path
+ r=engine.current().iloc[0]
+ sample=Workbook();sample.active.title='CBD Offers';sample.active.append(engine.FIELDS)
+ sample.active.append([r['Supplier Code'],r['Material Code'],float(r['Current Unit Price']),int(r['2026 Annual Volume']),None])
+ b=io.BytesIO();sample.save(b)
+ d=engine.parse(b.getvalue())
+ assert list(d.columns)==engine.FIELDS and len(d)==1
+ w=Workbook();w.active.title='Instructions';w.active['A1']='Read me'
+ s=w.create_sheet('Supplier quote');s.append(engine.FIELDS);s.append(list(d.iloc[0]))
+ b=io.BytesIO();w.save(b)
+ assert len(engine.parse(b.getvalue()))==1
+ w.create_sheet('Second quote').append(engine.FIELDS)
+ b=io.BytesIO();w.save(b)
+ try:engine.parse(b.getvalue())
+ except ValueError as exc:assert 'Birden fazla' in str(exc)
+ else:assert False, 'Ambiguous CBD sheets must be rejected'
