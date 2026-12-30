@@ -32,8 +32,19 @@ def current():
  return p
 def parse(raw):
  if len(raw)>12000000:raise ValueError('Dosya çok büyük')
- try:d=pd.read_excel(io.BytesIO(raw),sheet_name='CBD_OFFERS',engine='openpyxl')
- except Exception as e:raise ValueError('CBD_OFFERS sayfası bulunamadı') from e
+ try:
+  book=pd.ExcelFile(io.BytesIO(raw),engine='openpyxl')
+  candidates=[]
+  for name in book.sheet_names:
+   frame=pd.read_excel(book,sheet_name=name)
+   frame.columns=[str(c).strip() for c in frame.columns]
+   if list(frame.columns)==FIELDS:candidates.append((name,frame))
+  if not candidates:raise ValueError('Gerekli 5 CBD sütununu içeren sayfa bulunamadı. Sayfalar: '+', '.join(book.sheet_names))
+  preferred=[item for item in candidates if item[0].strip().upper().replace(' ','_')=='CBD_OFFERS']
+  if len(candidates)>1 and len(preferred)!=1:raise ValueError('Birden fazla uygun CBD sayfası var; tek bir teklif sayfası bırakın.')
+  d=(preferred[0] if preferred else candidates[0])[1]
+ except ValueError:raise
+ except Exception as exc:raise ValueError('CBD Excel dosyası okunamadı: '+str(exc)) from exc
  if list(d.columns)!=FIELDS:raise ValueError('CBD sadece beş alan içermeli: '+', '.join(FIELDS))
  if d.empty or d[['Supplier Code','Material Code','Offered Unit Price','2026 Annual Volume']].isna().any().any():raise ValueError('Zorunlu alan eksik')
  if d['Supplier Code'].nunique()!=1 or d.duplicated(['Supplier Code','Material Code']).any():raise ValueError('Tek tedarikçi ve benzersiz malzeme satırları gerekli')

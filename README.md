@@ -12,3 +12,6 @@ Upon upload: append every offer row to bottom of numune_2026.xlsx, regardless of
 IMPORTANT: for deployment, set PURCHASING_DATA_DIR to a persistent mounted disk. GitHub and temporary Streamlit Community Cloud storage alone do not guarantee persistence. Use backups, authentication, locking, and multiuser transaction safeguards before production.
 
 V4 volume rule: CBD annual volume is displayed for discrepancy information only. The savings calculation always uses the sum of Purchase Qty for the matching Supplier Code + Material Code, Year=2026, Month 1..12, from tedarikci_bazinda.xlsx. Streamlit dashboard allows selection of a Material Code and displays supplier-level current prices and automatically calculated volumes. A missing source volume is an error, not zero.
+
+## V5 CBD sheet autodetection
+The application selects the worksheet containing exactly the five required CBD headers, regardless of worksheet name. If multiple sheets match, CBD_OFFERS is preferred; otherwise ambiguous workbooks are rejected. The archive viewer uses the same parser.

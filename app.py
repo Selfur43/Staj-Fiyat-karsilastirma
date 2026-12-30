@@ -42,7 +42,7 @@ elif page=='CBD Arşivi':
   chosen=st.selectbox('CBD içeriğini aç',records.number.tolist())
   rec=records[records.number==chosen].iloc[0]
   data=__import__('pathlib').Path(rec.saved).read_bytes()
-  st.dataframe(pd.read_excel(__import__('io').BytesIO(data),sheet_name='CBD_OFFERS'),use_container_width=True)
+  st.dataframe(engine.parse(data),use_container_width=True)
   st.download_button('Orijinal CBD indir',data,file_name=rec.filename)
 else:
  st.dataframe(lines,use_container_width=True)
