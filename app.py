@@ -12,13 +12,18 @@ if page=='Dashboard':
  if not lines.empty:
   st.metric('Bekleyen net saving / zarar USD',f"{lines.loc[lines.status=='PENDING','net'].sum():,.2f}")
   st.plotly_chart(px.bar(lines,x='supplier',y='net',color='status',title='Teklif bazında net saving'),use_container_width=True)
+ st.subheader('Ürün bazlı otomatik 2026 hacmi')
+ material=st.selectbox('Material Code seç',sorted(master['Material Code'].unique()))
+ selected=master[master['Material Code']==material].merge(engine.annual_volumes(),on=['Supplier Code','Material Code'],how='left')
+ st.dataframe(selected[['Material Code','Material Type','Supplier Code','Current Unit Price','Auto Annual Volume','Tool Cost']],use_container_width=True,hide_index=True)
+ st.caption('Hacimler Tedarikçi Bazında dosyasının 2026 Ocak-Aralık Purchase Qty toplamıdır.')
  st.dataframe(master,use_container_width=True)
 elif page=='Yeni CBD':
  file=st.file_uploader('5 sütunlu CBD_OFFERS Excel',type='xlsx')
  if file:
   try:
    data=file.getvalue();result=engine.compare(data)
-   st.dataframe(result[['Supplier Code','Material Code','Current Unit Price','Offered Unit Price','2026 Annual Volume_offer','Tool Cost_offer','Gross Saving','Net Saving','Net %']],use_container_width=True)
+   st.dataframe(result[['Supplier Code','Material Code','Current Unit Price','Offered Unit Price','Auto Annual Volume','CBD Volume Diff','Tool Cost_offer','Gross Saving','Net Saving','Net %']],use_container_width=True)
    number,created=engine.upload(data,file.name)
    st.success(('Yeni teklif kaydedildi: ' if created else 'Bu dosya zaten kayıtlı: ')+number)
   except Exception as e:st.error(str(e))

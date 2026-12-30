@@ -40,18 +40,31 @@ def parse(raw):
  for col in FIELDS[2:]:d[col]=pd.to_numeric(d[col],errors='coerce')
  if d[['Offered Unit Price','2026 Annual Volume']].isna().any().any() or not d['Offered Unit Price'].between(1,20).all() or (d['2026 Annual Volume']<=0).any() or (d['2026 Annual Volume']%1!=0).any() or (d['Tool Cost'].dropna()<0).any():raise ValueError('Fiyat, hacim veya tool cost geçersiz')
  return d
+def annual_volumes():
+ """Actual 2026 supplier-material quantities derived exclusively from monthly purchases."""
+ v=sheets()['tedarikci_bazinda.xlsx']
+ v=v[pd.to_numeric(v['Year'],errors='coerce')==2026].copy()
+ v['Purchase Qty']=pd.to_numeric(v['Purchase Qty'],errors='coerce')
+ if v['Purchase Qty'].isna().any() or (v['Purchase Qty']<0).any():
+  raise ValueError('Aylık alım kayıtlarında geçersiz miktar')
+ if not v['Month'].between(1,12).all():raise ValueError('Geçersiz ay')
+ return v.groupby(['Supplier Code','Material Code'],as_index=False)['Purchase Qty'].sum().rename(columns={'Purchase Qty':'Auto Annual Volume'})
+
 def compare(raw):
  d=parse(raw);p=current();z=d.merge(p,on=['Supplier Code','Material Code'],how='left',indicator=True,suffixes=('_offer','_master'))
  if (z['_merge']!='both').any():raise ValueError('Bilinmeyen malzeme/tedarikçi')
- if (z['2026 Annual Volume_offer']!=z['2026 Annual Volume_master']).any():raise ValueError('CBD hacmi kaynak hacimle uyuşmuyor')
- z['Gross Saving']=(z['Current Unit Price']-z['Offered Unit Price'])*z['2026 Annual Volume_offer']
+ z=z.merge(annual_volumes(),on=['Supplier Code','Material Code'],how='left',validate='many_to_one')
+ if z['Auto Annual Volume'].isna().any() or (z['Auto Annual Volume']<=0).any():raise ValueError('Kaynakta 2026 hacmi bulunamadı')
+ z['CBD Volume Diff']=z['2026 Annual Volume_offer']-z['Auto Annual Volume']
+ z['Gross Saving']=(z['Current Unit Price']-z['Offered Unit Price'])*z['Auto Annual Volume']
  z['Net Saving']=z['Gross Saving']-z['Tool Cost_offer'].fillna(0)
- z['Net %']=z['Net Saving']/(z['Current Unit Price']*z['2026 Annual Volume_offer'])*100
+ z['Net %']=z['Net Saving']/(z['Current Unit Price']*z['Auto Annual Volume'])*100
  return z
+
 def append_numune(z,number,filename,created):
  path=DATA/'sources'/'numune_2026.xlsx';w=load_workbook(path);ws=w.active;h=[c.value for c in ws[1]]
  for _,r in z.iterrows():
-  rec={'Material Code':r['Material Code'],'Material Name':r['Material Name'],'Material Type':r['Material Type'],'Supplier Code':r['Supplier Code'],'Current Price':float(r['Offered Unit Price']),'Currency':'USD','Tool Cost':None if pd.isna(r['Tool Cost_offer']) else float(r['Tool Cost_offer']),'Tool Cost Currency':'USD','2026 Annual Purchase Qty':int(r['2026 Annual Volume_offer']),'Sample Status':'NEW OFFER','Drawing No':f'DRW-{r["Material Code"]}','Tool Required':'YES' if pd.notna(r['Tool Cost_offer']) and r['Tool Cost_offer']>0 else 'NO','Remarks':'New CBD; not an approved purchase price','Offer Record No':number,'Offer Received At':created,'Offer File':filename,'Offer Status':'PENDING'}
+  rec={'Material Code':r['Material Code'],'Material Name':r['Material Name'],'Material Type':r['Material Type'],'Supplier Code':r['Supplier Code'],'Current Price':float(r['Offered Unit Price']),'Currency':'USD','Tool Cost':None if pd.isna(r['Tool Cost_offer']) else float(r['Tool Cost_offer']),'Tool Cost Currency':'USD','2026 Annual Purchase Qty':int(r['Auto Annual Volume']),'Sample Status':'NEW OFFER','Drawing No':f'DRW-{r["Material Code"]}','Tool Required':'YES' if pd.notna(r['Tool Cost_offer']) and r['Tool Cost_offer']>0 else 'NO','Remarks':'New CBD; not an approved purchase price','Offer Record No':number,'Offer Received At':created,'Offer File':filename,'Offer Status':'PENDING'}
   ws.append([rec.get(k) for k in h])
  ws.auto_filter.ref=ws.dimensions
  temp=path.with_suffix('.tmp.xlsx');w.save(temp);os.replace(temp,path)
@@ -66,7 +79,7 @@ def upload(raw,filename):
   try:
    append_numune(z,number,filename,created)
    c.execute('UPDATE offers SET number=?,saved=? WHERE id=?',(number,str(path),oid))
-   for _,r in z.iterrows():c.execute('INSERT INTO lines(offer_id,material,current,offered,volume,tool,gross,net,percent,status) VALUES(?,?,?,?,?,?,?,?,?,?)',(oid,r['Material Code'],float(r['Current Unit Price']),float(r['Offered Unit Price']),int(r['2026 Annual Volume_offer']),None if pd.isna(r['Tool Cost_offer']) else float(r['Tool Cost_offer']),float(r['Gross Saving']),float(r['Net Saving']),float(r['Net %']),'PENDING'))
+   for _,r in z.iterrows():c.execute('INSERT INTO lines(offer_id,material,current,offered,volume,tool,gross,net,percent,status) VALUES(?,?,?,?,?,?,?,?,?,?)',(oid,r['Material Code'],float(r['Current Unit Price']),float(r['Offered Unit Price']),int(r['Auto Annual Volume']),None if pd.isna(r['Tool Cost_offer']) else float(r['Tool Cost_offer']),float(r['Gross Saving']),float(r['Net Saving']),float(r['Net %']),'PENDING'))
   except Exception:path.unlink(missing_ok=True);raise
  return number,True
 def offers():
