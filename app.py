@@ -70,33 +70,21 @@ if page.startswith('📊'):
  relevant=history[history['Supplier Code'].isin(view['Supplier Code']) & history['Material Code'].isin(view['Material Code'])].copy() if not history.empty else pd.DataFrame()
  st.markdown('### 📌 Yönetim özeti')
  k=st.columns(5)
- for slot,label,value in zip(k,['Mevcut yıllık harcama','2026 alım adedi','Malzeme','Tedarikçi','Kayıtlı CBD satırı'],[f'${spend:,.0f}',f'{qty:,.0f}',view['Material Code'].nunique(),view['Supplier Code'].nunique(),len(relevant)]):slot.metric(label,value)
+ for slot,label,value in zip(k,['2026 tahmini yıllık harcama','2026 alım adedi','Malzeme','Tedarikçi','Kayıtlı CBD satırı'],[f'${spend:,.0f}',f'{qty:,.0f}',view['Material Code'].nunique(),view['Supplier Code'].nunique(),len(relevant)]):slot.metric(label,value)
  left,right=st.columns([1.2,1])
  with left:
   sp=view.groupby('Supplier Code',as_index=False)['Current Spend'].sum()
-  if not sp.empty:chart(px.bar(sp,x='Supplier Code',y='Current Spend',color='Supplier Code',color_discrete_sequence=COLORS,title='Tedarikçi bazında yıllık harcama',text_auto='.2s'),'spend_sup')
+  if not sp.empty:chart(px.bar(sp,x='Supplier Code',y='Current Spend',color='Supplier Code',color_discrete_sequence=COLORS,title='Tedarikçi bazında 2026 tahmini yıllık harcama',text_auto='.2s'),'spend_sup')
  with right:
   ty=view.groupby('Material Type',as_index=False)['Current Spend'].sum()
-  if not ty.empty:chart(px.pie(ty,names='Material Type',values='Current Spend',hole=.65,color_discrete_sequence=COLORS,title='Malzeme türüne göre harcama payı'),'spend_type')
- left,right=st.columns(2)
- with left:
-  monthly=engine.sheets()['tedarikci_bazinda.xlsx']
-  monthly=monthly[monthly.Year==2026].merge(view[['Supplier Code','Material Code']].drop_duplicates(),on=['Supplier Code','Material Code'])
-  monthly=monthly.groupby('Month',as_index=False).agg({'Monthly Spend':'sum','Purchase Qty':'sum'}).sort_values('Month')
-  if not monthly.empty:
-   measure=st.radio('Aylık gösterge',['Harcama (USD)','Alım miktarı (adet)'],horizontal=True,key='monthly_measure')
-   field='Monthly Spend' if measure.startswith('Harcama') else 'Purchase Qty'
-   chart(px.bar(monthly,x='Month',y=field,title='2026 aylık satın alma • kaynak kayıtları',color_discrete_sequence=['#287db6'],text_auto='.3s'),'monthly')
-   if monthly[field].nunique()==1:st.caption('Aylık değerler kaynak sentetik Excel’de eşit tanımlandığı için grafik yatay seyrediyor. Gerçek dalgalanma üretilmedi.')
- with right:
-  if relevant.empty:st.info('Henüz kayıtlı CBD yok. Teklifleri Yeni CBD ekranından kaydedebilirsin.')
-  else:
-   pending=relevant[relevant.status=='PENDING'].copy()
-   if not pending.empty:
-    net=pending.groupby('supplier',as_index=False)['net'].sum()
-    net['Etki']=net.net.map(lambda v:'Tasarruf' if v>0 else 'Zarar' if v<0 else 'Nötr')
-    chart(px.bar(net,x='supplier',y='net',color='Etki',color_discrete_map={'Tasarruf':'#159a7b','Zarar':'#d45d69','Nötr':'#8c9cae'},title='Bekleyen CBD net etkisi (alternatif senaryolar)',text_auto='.2s'),'pending')
-   else:st.info('Bekleyen teklif bulunmuyor; onaylanmış teklifler aşağıdaki seçimde görüntülenebilir.')
+  if not ty.empty:chart(px.pie(ty,names='Material Type',values='Current Spend',hole=.65,color_discrete_sequence=COLORS,title='Malzeme türüne göre tahmini harcama payı'),'spend_type')
+ st.markdown('### 📦 2026 yıllık satın alma miktarları')
+ annual=view.groupby('Supplier Code',as_index=False)['Auto Annual Volume'].sum()
+ if not annual.empty:
+  fig=px.bar(annual,x='Supplier Code',y='Auto Annual Volume',color='Supplier Code',color_discrete_sequence=COLORS,title='Tedarikçi bazında 2026 toplam alım adedi',text_auto='.3s')
+  fig.update_layout(yaxis_title='Yıllık satın alma (adet)',xaxis_title='Tedarikçi')
+  chart(fig,'annual_qty_supplier')
+ st.caption('Aylık harcama ve aylık alım grafikleri kaldırıldı. Bu panel yalnızca 2026 yıllık toplam hacimlerini ve mevcut fiyatlara göre hesaplanan yıllık harcama tahminini kullanır.')
  st.divider()
  st.markdown('### ⚖️ Tüm CBD teklifleri • seçilebilir karşılaştırma')
  if relevant.empty:st.info('Arşivlenen CBD’ler burada seçilebilir grafiklerle gösterilecek.')

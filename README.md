@@ -26,3 +26,6 @@ The application selects the worksheet containing exactly the five required CBD h
 
 ## V7 Unified dashboard and persistent offer chart selection
 Dashboard contains management KPI, supplier/category/monthly charts, plus all archived CBD price comparison, savings/loss, gross/net and scatter plots. Select one or more archived CBD record numbers; source is SQLite rather than the last uploaded file. Negative net outcomes use categorical red instead of a misleading continuous gradient. Monthly chart displays source values without invented variation. Refresh does not delete offers, but UI selection defaults to newest offer in a new browser session.
+
+## V8 Annual-only dashboard
+Removed all monthly spend/volume charts and the pending-CBD aggregate impact chart. Annual supplier quantities are sourced from the 2026 volume aggregation. Annual spend is a current-price-based estimate, not historical transaction spend. Individual archived CBD selection, price comparison, savings/loss, and gross/net charts remain.
