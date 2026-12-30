@@ -1,39 +1,12 @@
-# Purchasing Intelligence 2026 | CBD-only
+Purchasing Intelligence 2026, CBD-only. Synthetic demonstration source data. No Outlook.
 
-Streamlit + Python + SQLite. Outlook integration deliberately excluded.
+Install: pip install -r requirements.txt
+Run: streamlit run app.py
 
-## Setup
+New offer ID: CBD-YYYY-NNNNNN, generated from SQLite auto-increment and UTC year. One ID per uploaded file; all its material rows share it. Exact duplicate file (SHA256) returns the original ID and does not append again.
 
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
+CBD_OFFERS: Supplier Code | Material Code | Offered Unit Price | 2026 Annual Volume | Tool Cost. Tool Cost can be blank.
 
-Three seeded Excel source files under `data/sources/` are **synthetic demonstration data**, not real factory records. 55 unique materials, five anonymous suppliers. Prices are USD/PCS.
+Upon upload: append every offer row to bottom of numune_2026.xlsx, regardless of prior offers from same supplier. Existing APPROVED rows and Price Database remain unchanged. New rows have Sample Status NEW OFFER, Offer Status PENDING, Offer Record No, UTC timestamp, original filename. Archive original XLSX in data/cbd_archive/SUP-XX/CBD-YYYY-NNNNNN.xlsx. SQLite holds offer and price comparison history. Approving updates only the approved current-price rows; monthly 2026 purchases remain unchanged.
 
-## CBD format
-
-Upload an XLSX with exactly one worksheet named `CBD_OFFERS` and exactly five columns in order:
-
-`Supplier Code | Material Code | Offered Unit Price | 2026 Annual Volume | Tool Cost`
-
-`Tool Cost` is optional per row (leave blank). One supplier per file. `Material Code + Supplier Code` must already exist. Annual volume must match the existing 2026 supplier-material volume. Current price is read from the Price Database, not from CBD.
-
-## Lifecycle and calculations
-
-- Upload → automatically archive and validate → calculate gross annual saving `(current - offered) * 2026 volume`, net first-year saving `gross - new one-time tool cost`, net percentage `net / (current * 2026 volume) * 100`.
-- Archive original XLSX in `data/cbd_archive/SUP-xx/<uuid>.xlsx`; index, comparisons, and status persist in `data/purchasing.sqlite3`.
-- PENDING offer does **not** replace an approved price. It appears in the dashboard and decisions list immediately.
-- On explicit approval of an offer line, update matching `Material Code + Supplier Code` cells in **price_database.xlsx** and **numune_2026.xlsx**. Tool cost changes only when supplied. The third file **tedarikci_bazinda.xlsx** remains a 2026 historical monthly purchase snapshot. Approval audit recorded in SQLite.
-- Duplicate byte-identical CBDs are deduplicated by SHA-256. If another approval changed the base price, stale offers cannot be approved.
-
-## Persistent hosting
-
-`PURCHASING_DATA_DIR` may point to a **durable mounted volume** containing `sources`, `cbd_archive`, and `purchasing.sqlite3`. This must survive app restarts and deployments. A plain GitHub repository or ephemeral Streamlit Community Cloud disk does not guarantee durable data. Use a persistent VM/volume (for example Azure VM with managed disk), backups, and access controls for production. Never commit confidential real offers to public GitHub.
-
-## Scope and limitations
-
-- The seeded source data and demo CBD offers are synthetic.
-- Single-instance SQLite and local Excel files; do not deploy multiple concurrent workers against the same Excel files. Add locking, transactional file storage, user authentication, roles, backups and recovery tests for enterprise use.
-- No Outlook, emails, external APIs, or exchange-rate conversion. Tool cost is treated as one-time first-year expenditure. Supplier quotes are assumed USD/PCS.
-- Existing historical 2026 purchase volumes are not rewritten by a new offer.
+IMPORTANT: for deployment, set PURCHASING_DATA_DIR to a persistent mounted disk. GitHub and temporary Streamlit Community Cloud storage alone do not guarantee persistence. Use backups, authentication, locking, and multiuser transaction safeguards before production.
