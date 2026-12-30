@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+.streamlit/secrets.toml
+data/purchasing.sqlite3*
+data/cbd_archive/
+*.tmp.xlsx
